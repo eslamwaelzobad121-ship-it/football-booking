@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>حجز الماتش</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap');
+:root{color-scheme:dark;--bg:#120c1f;--card:#1d1531;--ink:#eee9f8;--line:#3b2d5e;--pitch:#5b2d9e;--yes:#7c3aed;--no:#9f2d55}
+*{box-sizing:border-box}
+body{margin:0;font-family:Cairo,Tahoma,sans-serif;background:var(--bg);color:var(--ink)}
+main{max-width:560px;margin:auto;padding:16px}
+header{background:var(--pitch);color:#fff;text-align:center;padding:28px 16px;border:3px solid #c4a8f5;outline:8px solid var(--pitch);margin:8px;position:relative}
+h1{margin:0;font-weight:900;font-size:2rem}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:20px}
+h2{margin:0 0 8px;font-size:1.1rem}
+label{display:block;margin-top:8px}
+input,button{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:var(--card)}
+label input{width:100%}
+button{cursor:pointer}
+.main{background:var(--pitch);color:#fff;border:0;font-weight:700}
+.row{display:flex;gap:8px;align-items:center}
+.row input{flex:1;min-width:0}
+li{list-style:none;display:flex;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+li span{flex:1;overflow-wrap:anywhere}
+ul{padding:0;margin:8px 0 0}
+.on.y{background:var(--yes);color:#fff}
+.on.n{background:var(--no);color:#fff}
+.sum{font-weight:700;line-height:2}
+.wide{width:100%;margin-top:8px}
+footer{text-align:center;padding:20px;font-weight:700}
+@media print{
+@page{margin:8mm}
+*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+html,body{background:var(--bg)}
+#add,#share,#reset,#pdf,li button:not(.on){display:none}
+section,li{break-inside:avoid}
+input::placeholder{color:transparent}
+}
+</style>
+</head>
+<body>
+<main>
+<header><h1>⚽ حجز الماتش</h1></header>
+
+<section>
+<h2>تفاصيل الحجز</h2>
+<label>الملعب<input id="place" placeholder="اسم الملعب"></label>
+<label>اليوم<input id="date" type="date"></label>
+<label>الساعة<input id="time" type="time"></label>
+<label>سعر الساعة (جنيه)<input id="price" type="number" min="0" inputmode="decimal"></label>
+<label>عدد الساعات<input id="hours" type="number" min="0.5" step="0.5" value="1"></label>
+</section>
+
+<section>
+<h2>اللاعيبة</h2>
+<form id="add" class="row"><input id="name" placeholder="اسم اللاعب" required><button class="main">ضيف</button></form>
+<ul id="list"></ul>
+</section>
+
+<section>
+<div class="sum" id="sum"></div>
+<button class="main wide" id="share">ابعت على واتساب</button>
+<button class="main wide" id="pdf">احفظ PDF</button>
+<button class="wide" id="reset">ماتش جديد</button>
+</section>
+
+<footer>Eng/Eslam Wael ⭐</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id), fields=['place','date','time','price','hours'];
+let data={players:[],hours:'1'};
+try{data=JSON.parse(localStorage.getItem('match'))||data}catch(e){}
+const save=()=>{try{localStorage.setItem('match',JSON.stringify(data))}catch(e){}};
+const count=s=>data.players.filter(p=>p.s===s).length;
+function summary(){
+  const total=(+data.price||0)*(+data.hours||0), yes=count('y');
+  const each=yes?Math.ceil(total/yes):0;
+  return [`جايين: ${yes} | مش جايين: ${count('n')} | لسه: ${count('')}`,
+    `الإجمالي: ${total} جنيه`,
+    yes?`على كل واحد: ${each} جنيه`:'علّم على اللي جاي عشان يتحسب نصيب كل واحد'];
+}
+function render(){
+  $('list').textContent='';
+  data.players.forEach((p,i)=>{
+    const li=document.createElement('li'), n=document.createElement('span');
+    n.textContent=p.n; li.append(n);
+    [['y','جاي'],['n','مش جاي'],['x','✕']].forEach(([k,t])=>{
+      const b=document.createElement('button'); b.textContent=t;
+      if(p.s===k)b.className='on '+k;
+      if(k==='x')b.ariaLabel='امسح';
+      b.onclick=()=>{k==='x'?data.players.splice(i,1):p.s=p.s===k?'':k;save();render()};
+      li.append(b);
+    });
+    $('list').append(li);
+  });
+  $('sum').innerText=summary().join('\n');
+}
+fields.forEach(f=>{
+  $(f).value=data[f]||'';
+  $(f).oninput=()=>{data[f]=$(f).value;save();render()};
+});
+$('add').onsubmit=e=>{
+  e.preventDefault();
+  const n=$('name').value.trim();
+  if(n){data.players.push({n,s:''});save();render()}
+  $('name').value='';
+};
+$('share').onclick=()=>{
+  const names=s=>data.players.filter(p=>p.s===s).map(p=>p.n).join('، ')||'-';
+  const text=['⚽ حجز الماتش',`الملعب: ${data.place||'-'}`,`المعاد: ${data.date||'-'} ${data.time||''}`,
+    `سعر الساعة: ${data.price||0} جنيه`,`جايين: ${names('y')}`,`مش جايين: ${names('n')}`,`لسه مردوش: ${names('')}`,...summary()].join('\n');
+  open('https://wa.me/?text='+encodeURIComponent(text));
+};
+$('reset').onclick=()=>{
+  const b=$('reset');
+  if(!b.dataset.sure){b.dataset.sure=1;b.textContent='دوس تاني للتأكيد';return}
+  delete b.dataset.sure; b.textContent='ماتش جديد';
+  data.players.forEach(p=>p.s=''); data.date=data.time=$('date').value=$('time').value='';
+  save();render();
+};
+$('pdf').onclick=()=>window.print();
+render();
+</script>
+</body>
+</html>
